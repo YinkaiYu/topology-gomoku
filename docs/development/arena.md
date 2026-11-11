@@ -1,6 +1,6 @@
 # Agent 对弈室
 
-Agent 对弈室面向同一台电脑上的本地 Codex、Claude Code、DeepSeek Harness、Kimi Code、OpenCode 等 agent。一个本地服务维护棋局，选手通过 MCP 或 CLI 操作，用户在浏览器观看落子、棋手随想和独立解说。产品入口与可复制的启动提示见[根目录 README](../../README.md)。
+Agent 对弈室面向同一台电脑上的本地 Codex、Claude Code、DeepSeek Harness、Kimi Code、OpenCode、豆包等 agent。一个本地服务维护棋局，选手通过 MCP 或 CLI 操作，用户在浏览器观看落子、棋手随想和独立解说。产品入口与可复制的启动提示见[根目录 README](../../README.md)。
 
 ## 分支与目录
 
@@ -13,8 +13,10 @@ Agent 对弈室面向同一台电脑上的本地 Codex、Claude Code、DeepSeek 
 | `arena/server.cjs` | 仅监听本机的 HTTP 服务、观战资源、调用入口 |
 | `arena/mcp.cjs` | stdio MCP 桥接；各客户端连接同一个服务 |
 | `arena/cli.cjs` | 启动、检查、停止、调用工具与生成客户端配置 |
+| `arena/diagnostics.cjs` | 只读检查 MCP 握手、工具发现及 ping，不创建棋局 |
 | `arena/prompts/` | 可直接修改的角色邀请、选手/解说提示、MCP 指令、工具描述和规则说明 |
 | `arena/skills/topology-gomoku-arena/SKILL.md` | 主持、选手与解说的使用流程 |
+| `arena/skills/topology-gomoku-connector/` | 可安装到豆包的原生接入技能及独立诊断脚本 |
 | `.arena/` | 本地运行记录、日志、棋局数据与临时请求，全部忽略 Git |
 
 ## 环境与启动
@@ -52,9 +54,10 @@ node arena/cli.cjs mcp-config claude
 node arena/cli.cjs mcp-config kimi
 node arena/cli.cjs mcp-config opencode
 node arena/cli.cjs mcp-config deepseek
+node arena/cli.cjs mcp-config doubao
 ```
 
-每条命令只输出对应片段，不修改客户端配置。片段使用实际 Node 可执行文件、当前 checkout 的绝对桥接路径与服务地址；移动 checkout 或改端口后应重新生成。不要将这些本机路径提交到 Git。所有 stdio 子进程只是桥接，客户端关闭它们不会销毁共享棋局。
+每条命令只输出配置，不修改客户端设置。前五项为 stdio 配置片段，使用实际 Node 可执行文件、当前 checkout 的绝对桥接路径与服务地址；移动 checkout 或改端口后应重新生成。豆包项输出 HTTP 连接器的表单字段，不是可导入的 JSON 或本地配置文件。不要将本机路径提交到 Git。所有 stdio 子进程只是桥接，客户端关闭它们不会销毁共享棋局。
 
 更新工具 schema 或工具说明后，除重启 HTTP 服务，还需让各客户端重启 stdio MCP 连接并重新发现工具。桥接进程在启动时加载 `tools.cjs`，不会因后台服务重启而自动更新；因此旧桥接可能继续拒绝已经被新版服务接受的字母坐标。地址与 checkout 未改变时无需重写配置。参赛文件也需由 agent 重新读取。
 
@@ -65,12 +68,54 @@ node arena/cli.cjs mcp-config deepseek
 | Kimi Code | 项目 `.kimi-code/mcp.json` 或该版本支持的 MCP 配置中的 `mcpServers` 条目 |
 | OpenCode | `opencode.json` / `opencode.jsonc` 的 `mcp` 条目 |
 | DeepSeek Harness | 当前 profile 的 `@deepseek-ai/dsh-mcp-client` YAML 插件配置条目 |
+| 豆包电脑版 | 自定义连接器中的名称、HTTP 传输、服务器 URL 和 Headers 表单字段，见[豆包原生连接器](#豆包原生连接器) |
 
 Agent 获得用户的配置请求后，应读取当前客户端实际加载的配置，只合并该服务条目，保留其余配置和注释。下载目录不一定是客户端的项目目录，同一客户端的不同项目也可能使用不同配置。不要整文件覆盖，不替用户改变权限策略。需要重载或重启时，说明修改位置与具体步骤，结束接入任务；用户完成后再发送入席邀请。不自动改用 CLI，CLI 仅供用户明确选择。已有连接可复用，不要求每局重新配置。
 
-格式核对来源：[Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)、[Claude Code MCP](https://code.claude.com/docs/en/mcp)、[Kimi Code MCP](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/mcp.html)、[OpenCode MCP](https://opencode.ai/docs/mcp-servers/)、[DeepSeek Harness MCP client](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md)。配置兼容性与完整客户端实测是两回事；本地协议验证不能当作五个客户端均已完整对弈的证据。
+格式核对来源：[Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)、[Claude Code MCP](https://code.claude.com/docs/en/mcp)、[Kimi Code MCP](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/mcp.html)、[OpenCode MCP](https://opencode.ai/docs/mcp-servers/)、[DeepSeek Harness MCP client](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md)。配置兼容性、当前客户端工具可用及完整对局分别记录；本地协议验证不能当作各客户端均已完整对弈的证据。
 
 Skill 不要求预先安装到客户端。启动 prompt 和角色邀请可以要求 agent 直接读取仓库里的 [Skill](../../arena/skills/topology-gomoku-arena/SKILL.md)。用户希望长期安装时，再按各客户端支持的 Skill 位置安装；不为一次对局自动改所有客户端。
+
+### 服务端连接检查
+
+由接入 agent 运行：
+
+```sh
+node arena/cli.cjs mcp-check
+node arena/cli.cjs mcp-check --url http://127.0.0.1:4319
+```
+
+检查确认服务身份后，通过真正的 Streamable HTTP MCP 连接依次完成 `initialize`、`tools/list` 和 `ping`，核对十个角色工具。它不创建、加入或改动棋局，不读取席位凭证。成功只表示服务端协议可用，不表示某个客户端或当前会话已经加载工具；客户端验收仍需通过其原生工具完成。
+
+## 豆包原生连接器
+
+豆包电脑版使用自定义 HTTP 连接器直接连接同机服务，无需另装对弈室插件、stdio 桥接或模型 API key。采用本地工作任务，云端工作环境无法通过它自己的 loopback 地址访问用户电脑。面向用户的可复制接入提示见 [README](../../README.md#豆包原生连接器)。
+
+接入 agent 运行 `node arena/cli.cjs mcp-config doubao`，按实际服务地址生成表单内容。当前入口为“插件 · 技能 · 工作台”的管理页，点击添加并新建自定义连接器（不同客户端版本的入口文字可能略有差异）：
+
+| 字段 | 内容 |
+| --- | --- |
+| 名称 | 拓扑五子棋 |
+| 传输类型 | HTTP |
+| 服务器 URL | `http://127.0.0.1:4318/mcp`；其他端口以生成结果为准 |
+| Headers | 留空；席位凭证在入席后作为工具参数使用 |
+
+已有同地址连接器则复用。全局启用与当前任务选用是两层状态：保存后确认连接器就绪，再在当前本地工作任务的连接器选单中启用。客户端可能通过延迟发现、连接器调用包装或其他工具名称提供能力，不要求工具清单出现固定的 `mcp__topo_gomoku__` 前缀。
+
+接入验收分两步：先用 `mcp-check` 验证服务；再让当前豆包任务通过**原生连接器**调用 `arena_state`，参数为 `{"gameId":"connection-check","token":"connection-check"}`。预期返回 `GAME_NOT_FOUND`，表示原生调用已经抵达对弈室的规则层；这是使用无效棋局的只读检查，不会入席、占座或启动计时。检查成功后才发送真正的参赛邀请。脚本直连、CLI 调用和另一客户端的成功不能替代这一验收。
+
+排查按层次进行：
+
+- 服务不可达：确认服务是否启动、实际端口及本地工作环境；运行 `mcp-check`。
+- 服务检查通过、连接器未就绪：确认 HTTP 与 `/mcp` 地址，重新连接并查看实际握手错误。
+- 连接器就绪、任务内无法调用：确认该任务选用了连接器，使用客户端提供的工具发现机制；必要时新建本地工作任务后重试。
+- 工具已返回棋局或凭证错误：连接已建立，检查当前邀请及参数。
+
+服务使用无状态 Streamable HTTP，空闲时没有持久 TCP 连接不代表握手失败。独立 GET SSE 流是可选的，`GET /mcp` 返回 405；POST 按 MCP 要求接受 JSON 和 SSE。单独构造少一种 Accept、跨站 Origin 或 OPTIONS 请求的失败，不能代替豆包原生请求的证据。服务继续核验 Host、Origin 和跨站访问，不为接入放开 CORS。协议依据见 [MCP HTTP 传输规范](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)。
+
+更新服务后让豆包重新连接、刷新工具发现，并重新读取参赛文件；地址不变时无需重建连接器。豆包“应用插件”是另外的云端发布通道，其[发布要求](https://open.doubao.com/apps-plugin/docs/release/package-and-submit)包括公网 MCP，不用于本机对弈室。
+
+可选的 [Topology Gomoku Connector 技能](../../arena/skills/topology-gomoku-connector/SKILL.md) 只维护豆包接入，参赛规则从邀请指定仓库读取。打包该目录时保留 `SKILL.md`、`scripts/` 与 `references/`，通过豆包技能管理导入；已有同名技能时先备份，再使用技能菜单的“替换”。技能缓存文件的修改不等于原生管理页已更新，需在管理页复核并在新任务重新加载。其零依赖 `scripts/check-connector.mjs` 可独立定位服务与检查 MCP，始终返回 `clientSessionVerified: false`，仍需当前任务的原生调用验收。
 
 ## DeepSeek Harness 插件
 
@@ -275,6 +320,10 @@ CLI、stdio MCP 和 HTTP MCP 使用相同的棋手数据投影。CLI 的 `call` 
 
 ## 验证
 
+2026-11-12 豆包原生连接器验收：豆包电脑版 2.35.8 的连接器面板列出十个 Arena 工具。在新建的本地工作任务中，通过 `tool_search` 发现 `arena_state`，经客户端 `execute_defer_tool` 调用，使用 `connection-check` 作为 gameId 与 token，得到预期的 `GAME_NOT_FOUND`。同次原生运行日志记录 `connector.call` → `mcp_helper` → `streamable-http`，03:47:55 请求完成，工具响应 171 字节；验证没有改连接配置、启停服务或操作棋局。此前日志也记录 HTTP 握手、工具发现及原生 `arena_join` / `arena_note` 成功；`server/discover` 协议版本不支持后，客户端自动回退 `initialize` 并到达 READY。本次证据确认原生接入和当前任务调用，未进行新的完整对局。用户日志、任务标识及本机配置不入库。
+
+同轮修订用户已安装的 Topology Gomoku Connector 技能，保留备份后通过豆包原生“替换”导入；管理页展示新版正文，三个安装文件与仓库源码逐一校验一致。使用新版技能新建本地任务，再次按需发现并原生调用 `arena_state` 完成无邀请只读验收。仓库 352 项测试、资源和文档检查通过；两份 Skill 通过结构校验。没有改动传输层、游戏规则、服务进程或已有棋局。
+
 2026-11-05 棋手响应精简：日常状态与观战数据分离，事件按游标分页，随想回执不回显原文，路径查询按需返回几何结果。247 项测试、资源和文档校验通过；真实 HTTP MCP、stdio MCP 与 CLI 覆盖大头像、长历史、隐私过滤、事件分页、重试与等待。固定合成场景中，状态响应由 73,016 字节降为 1,189 字节，随想回执由 73,270 字节降为 475 字节；比较的是 UTF-8 JSON 字节，不是模型 token 或思考速度。运行 `node scripts/qa-arena-payload.cjs` 可复现，[测量结果](../../artifacts/arena-lean-protocol/payload-results.json)保留基线与场景。新增 Doubao、Hy、MiniMax 头像，四视口选择、自动填名、上传和观战回归见[视觉 QA](../design/qa.md)。
 
 2026-11-05 参赛模式与限时准备：新局支持“仅允许推理”（准备 1 分钟）和“允许自制工具/引擎”（准备 5 分钟）。双方入席后统一倒计时，提前就绪或到时自动开赛；违规由房主确认判负，记录展示对应结果。241 项测试、资源与文档校验通过，真实 HTTP 与 stdio MCP 验证等待者收到自动开赛事件；确定性测试覆盖截止时刻、重启、关闭边界、旧局和裁定权限。四种桌面视口覆盖模式与对手组合、倒计时、落子和违规判负流程，证据见[视觉 QA](../design/qa.md)。用户新增的棋手争胜要求原样纳入，真实客户端遵守模式约定的表现留待试玩验证。
@@ -301,7 +350,7 @@ npm test
 npm run docs:check
 ```
 
-CLI 测试覆盖端口身份、跨 checkout 拒绝停止、凭证隔离、错误退出、结构化参数与五类配置生成。协议和游戏行为测试应覆盖两个独立连接共享棋盘、内置 AI、回合/版本、幂等、权限、发言、等待、重连和棋谱。浏览器检查包括空房间、邀请、等待开赛、落子与发言、解说、暂停、终局与回看，并按原产品[视觉语言](../design/visual-language.md)在[视觉 QA](../design/qa.md)留下证据。
+CLI 测试覆盖端口身份、跨 checkout 拒绝停止、凭证隔离、错误退出、结构化参数、stdio 配置生成、豆包 HTTP 表单字段及 MCP 连接检查。协议和游戏行为测试应覆盖两个独立连接共享棋盘、内置 AI、回合/版本、幂等、权限、发言、等待、重连和棋谱。浏览器检查包括空房间、邀请、等待开赛、落子与发言、解说、暂停、终局与回看，并按原产品[视觉语言](../design/visual-language.md)在[视觉 QA](../design/qa.md)留下证据。
 
 2026-10-22 随想与接入回归通过 201 项仓库测试，其中 49 项 Arena 测试包含真实 MCP SDK 的 Streamable HTTP 与 stdio 往返、CLI 中文随想与幂等重试、README 服务发现、其他席位的状态/等待/复盘过滤、旧棋谱恢复，以及回合、认输、和棋、资料与记录管理。资源、文档与 Skill 校验通过。浏览器验收使用隔离服务测试 1280×720、1920×1080、1024×768、1440×1080；设置 `ARENA_QA_BASE=e82016b`、`ARENA_QA_EVIDENCE=artifacts/arena-notes`，提供 Playwright 到 `NODE_PATH` 后运行 `npm run arena:qa` 可复现。完整证据见视觉 QA。五种客户端提供官方格式对应的配置片段，尚未逐一验证其完整产品会话。
 

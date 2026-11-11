@@ -287,6 +287,9 @@ for (const transport of ["http", "stdio"]) {
     t.after(async () => { await client.close(); });
     await client.connect(wire);
     const listed = await client.listTools();
+    const connectionCheck = await client.callTool({ name: "arena_state", arguments: { gameId: "connection-check", token: "connection-check" } });
+    assert.equal(connectionCheck.isError, true);
+    assert.equal(JSON.parse(connectionCheck.content[0].text).error.code, "GAME_NOT_FOUND", "Onboarding can verify a native tool call without an invitation or game mutation");
     assert.deepEqual(listed.tools.map((tool) => tool.name).sort(), [
       "arena_draw", "arena_join", "arena_move", "arena_note", "arena_ready", "arena_replay", "arena_resign", "arena_rules", "arena_state", "arena_wait"
     ]);
