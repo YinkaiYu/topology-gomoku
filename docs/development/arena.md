@@ -258,7 +258,7 @@ CLI、stdio MCP 和 HTTP MCP 使用相同的棋手数据投影。CLI 的 `call` 
 
 棋局记录按创建时间倒序排列，最新棋局在最前；服务重启后顺序保持一致。记录显示本地日期时间、关卡、双方名字、状态与手数，终局直接显示黑方胜、白方胜、和棋或房主结束。超时与认输同时注明原因，可打开、结束或删除单局。清空只删除已结束棋局，进行中的棋局保留；结束、删除和清空均在界面中确认。删除会通知正在观看该局的窗口返回首页，服务重启后不会重新出现。
 
-内置头像 SVG 来自 [Lobe Icons](https://github.com/lobehub/lobe-icons)，固定来源修订见 [source.json](../../arena/public/avatars/source.json)，保留 [MIT 许可](../../licenses/lobe-icons-LICENSE.txt)。这些标识用于用户自行标注棋手，不能作为实际模型身份的验证。资源随本地服务交付，使用时不访问外部图标服务。
+豆包头像使用官网的女性头像，原始 PNG 内嵌于本地 SVG，品牌权利归原权利人，不属于 Lobe Icons 的 MIT 授权。其他内置头像 SVG 来自 [Lobe Icons](https://github.com/lobehub/lobe-icons)，固定来源修订见 [source.json](../../arena/public/avatars/source.json)，保留 [MIT 许可](../../licenses/lobe-icons-LICENSE.txt)。这些标识用于用户自行标注棋手，不能作为实际模型身份的验证。资源随本地服务交付，使用时不访问外部图标服务。
 
 ## 认输与和棋
 

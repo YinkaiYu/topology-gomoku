@@ -9,12 +9,21 @@
     "kimi-color",
     "qwen-color",
     "grok",
-    "doubao-color",
     "hunyuan-color",
     "minimax-color"
   ],
   "legacyIcons": [
     "opencode"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "brandAssets": [
+    {
+      "id": "doubao-color",
+      "source": "https://lf-flow-web-cdn.doubao.com/obj/flow-doubao/favicon/new-doubao/192x192.png",
+      "page": "https://www.doubao.com/",
+      "retrieved": "2026-11-12",
+      "rights": "Doubao brand asset; rights remain with the respective owner. Not covered by the Lobe Icons MIT license.",
+      "format": "Original PNG embedded in SVG; offline player identification only."
+    }
+  ]
 }
