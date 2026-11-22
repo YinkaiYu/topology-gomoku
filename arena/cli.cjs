@@ -45,7 +45,7 @@ function parseArgs(argv) {
   }
   const permitted = {
     up: ['port', 'no-open'], status: ['url'], stop: ['url'],
-    call: ['url', 'json', 'file', 'host'], 'mcp-config': ['url'], help: [],
+    call: ['url', 'json', 'file', 'host'], 'mcp-config': ['url'], 'mcp-check': ['url'], help: [],
   };
   if (!permitted[command]) fail('USAGE', `Unknown command ${command}. Run node arena/cli.cjs help.`);
   for (const key of Object.keys(options)) {
@@ -103,6 +103,9 @@ function verifyOwner(runtime, data, root, url) {
 }
 
 function configFor(client, root, url, executable = process.execPath) {
+  if (client === 'doubao') {
+    return `服务器名称：拓扑五子棋\n传输类型：HTTP\n服务器 URL：${localUrl(url)}/mcp\nHeaders：留空\n\n在豆包桌面端新建自定义连接器，按以上字段填写；这是表单说明，不是 JSON 导入文件。\n`;
+  }
   const args = [path.join(root, 'arena', 'mcp.cjs'), '--url', localUrl(url)];
   const stdio = { command: executable, args };
   const name = 'topology-gomoku-arena';
@@ -116,7 +119,7 @@ function configFor(client, root, url, executable = process.execPath) {
   if (client === 'deepseek') {
     return `- id: topology-gomoku-arena\n  name: '@deepseek-ai/dsh-mcp-client'\n  config:\n    serverName: topology-gomoku-arena\n    transport: stdio\n    command: ${JSON.stringify(executable)}\n    args: ${JSON.stringify(args)}\n    toolCallTimeoutMs: 40000\n`;
   }
-  fail('UNKNOWN_CLIENT', 'Choose codex, claude, kimi, opencode or deepseek.');
+  fail('UNKNOWN_CLIENT', 'Choose codex, claude, kimi, opencode, deepseek or doubao.');
 }
 
 async function readArguments(options, stdin = process.stdin) {
@@ -215,10 +218,11 @@ const HELP = `Topology Gomoku Arena — local agents, one shared board
   node arena/cli.cjs status [--url http://127.0.0.1:4318]
   node arena/cli.cjs stop [--url http://127.0.0.1:4318]
   node arena/cli.cjs call TOOL [--file request.json | --json - | --json JSON] [--url URL] [--host]
-  node arena/cli.cjs mcp-config codex|claude|kimi|opencode|deepseek [--url URL]
+  node arena/cli.cjs mcp-config codex|claude|kimi|opencode|deepseek|doubao [--url URL]
+  node arena/cli.cjs mcp-check [--url URL]
 
 Run npm ci --prefix arena once before starting. Configuration output is a merge
-snippet; this command never edits client settings. Host tools authenticate using
+snippet or connector form; this command never edits client settings. Host tools authenticate using
 this checkout's .arena/runtime.json. Player tools use the token in their JSON.
 Keep runtime files and host URLs private. Node.js 20 or newer is required.
 `;
@@ -241,7 +245,14 @@ async function main(argv = process.argv.slice(2), dependencies = {}) {
     const url = localUrl(options.url || runtime?.url || DEFAULT_URL);
     if (command === 'mcp-config') {
       stdout.write(configFor(positionals[0], root, url));
-      stderr.write('Merge this entry into your client configuration; preserve other entries. Reload the client if its tools do not appear. No file was changed.\n');
+      stderr.write(positionals[0] === 'doubao'
+        ? 'Enable this connector for the current local-computer task, then verify a native tool call. No client setting was changed.\n'
+        : 'Merge this entry into your client configuration; preserve other entries. Reload the client if its tools do not appear. No file was changed.\n');
+      return 0;
+    }
+    if (command === 'mcp-check') {
+      const { checkMcp } = require('./diagnostics.cjs');
+      stdout.write(`${JSON.stringify({ ok: true, result: await checkMcp(url) }, null, 2)}\n`);
       return 0;
     }
     const data = await health(url, fetchImpl);

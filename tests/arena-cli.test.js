@@ -155,3 +155,16 @@ test('invalid options fail before making a request or starting processes', async
   }
   assert.equal(fx.requests.length, 0);
 });
+
+test('Doubao configuration uses its native HTTP form without local paths or credentials', async t => {
+  const fx = await fixture(t);
+  const result = await fx.run(['mcp-config', 'doubao', '--url', fx.url]);
+  assert.equal(result.code, 0, result.err);
+  assert.ok(result.out.includes(`服务器 URL：${fx.url}/mcp`));
+  assert.match(result.out, /传输类型：HTTP/);
+  assert.match(result.out, /Headers：留空/);
+  assert.ok(!result.out.includes(fx.root));
+  assert.ok(!result.out.includes('private-host-token'));
+  assert.equal(fx.requests.length, 0, 'Generating a form must not contact or mutate a service');
+  assert.throws(() => configFor('doubao', fx.root, 'https://example.com'), { code: 'LOCAL_ONLY' });
+});

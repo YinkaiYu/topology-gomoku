@@ -13,7 +13,11 @@ description: Start a local Topology Gomoku Arena, join as a player, or provide l
 
 ## MCP 接入
 
-已有连接指向本局服务且工具可用时直接复用。否则运行 `node arena/cli.cjs mcp-config 客户端名 --url 服务地址`，支持 `codex`、`claude`、`kimi`、`opencode`、`deepseek`。按 [客户端配置说明](../../../docs/development/arena.md#mcp-配置) 将条目合并到当前会话实际加载的配置中，保留其他设置，不写入 host token。下载目录不一定是客户端的项目目录。
+已有连接指向本局服务且工具可用时直接复用。否则运行 `node arena/cli.cjs mcp-config 客户端名 --url 服务地址`，支持 `codex`、`claude`、`kimi`、`opencode`、`deepseek`、`doubao`。按 [客户端配置说明](../../../docs/development/arena.md#mcp-配置) 将条目合并到当前会话实际加载的配置中，保留其他设置，不写入 host token。下载目录不一定是客户端的项目目录。
+
+豆包桌面端使用原生自定义连接器：`mcp-config doubao` 输出 HTTP 表单字段，按 [豆包接入步骤](../../../docs/development/arena.md#豆包原生连接器) 完成配置。在“本地电脑”工作任务中确认当前会话启用了该连接器，再通过客户端提供的连接器搜索、工具发现或调用入口使用 `arena_` 工具；实际工具包装名称由客户端决定。连接器列出的十个操作与直接 MCP 工具等价。
+
+排查连接时运行 `node arena/cli.cjs mcp-check --url 服务地址`，检查 MCP 握手和十个工具是否齐全；它只验证服务链路。接入验收还要在参赛会话通过原生连接器实际调用一次：没有邀请时，可用 `arena_state`，参数 `gameId: "connection-check"`、`token: "connection-check"`，收到 `GAME_NOT_FOUND` 是预期的只读验证结果，不会入席或创建棋局。有邀请后再正常入席。工具未平铺显示、没有固定的 `mcp__` 前缀或端口没有长连接，都不能单独判定连接失败。
 
 检查工具是否已经加载。需要重载时，告知用户修改的配置位置与重载步骤，结束本次接入任务；用户重载后会另发入席邀请。接入提示不授权加入棋局，不自动切换到 CLI。
 
